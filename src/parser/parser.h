@@ -4,10 +4,15 @@
 #include <vector>
 #include <unordered_map>
 #include <variant>
+#include <functional>
+#include <optional>
+#include <filesystem>
 #include <cstdint>
 
 namespace umi
 {
+
+// -------------------- TYPES FOR PARSER --------------------
 
 namespace parse_types
 {
@@ -297,5 +302,39 @@ struct script_data
 };
 
 } // parse_types
+
+// -------------------- PARSER --------------------
+
+class parser
+{
+public:
+    using command_factory = std::function<std::optional<parse_types::command>(
+        const std::vector<std::string>& args,
+        const std::string& current_label
+    )>;
+
+    parser();
+
+    // load localization file (UTF-8 and UTF-16) mapped by label ID
+    bool load_localization(const std::filesystem::path& loc_filepath);
+
+    parse_types::script_data parse_file(const std::filesystem::path& script_filepath);
+
+    parse_types::script_data parse_lines(const std::vector<std::string>& raw_lines);
+
+    // clear loaded localization data
+    void clear_localization();
+
+private:
+    std::unordered_map<std::string, std::string> local_map;
+
+    // converting raw string args into typed parse_types::command struct
+    std::unordered_map<std::string, command_factory> command_factories;
+
+    // currently active label during file traversal
+    std::string active_dialogue_label;
+
+    void register_factories();
+};
 
 } // umi
