@@ -1,3 +1,8 @@
+// file:   parser.h
+// Author: dev4254 (github)
+// Copyright (c) 2026 dev4254
+// this module provides basic structures for parsing onscripter commands
+
 #pragma once
 
 #include <string>
