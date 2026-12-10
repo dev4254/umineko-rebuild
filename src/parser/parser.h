@@ -20,12 +20,20 @@ enum class segment_end_act : uint8_t
     ASYNC_MARKER   // [#] or [*]
 };
 
+struct text_color
+{
+    uint8_t r = 255;
+    uint8_t g = 255;
+    uint8_t b = 255;
+};
+
 struct dialogue_segment
 {
     std::string text;
     std::string voice_char_id;
     std::string voice_file_id;
     int pause_ms = 0;
+    text_color color;
 
     segment_end_act end_act = segment_end_act::WAIT_CLEAR;
 };
@@ -43,6 +51,32 @@ struct lss              // lss s0_08, "but", "a11_warai1"
     std::string pose_name;
 };
 
+struct lsp              // lsp 10, "effect/red_slash.png", 0, 0
+{
+    int sprite_id = 0;
+    std::string img_path;
+    int x = 0;
+    int y = 0;
+    bool visible = true;
+};
+
+struct csp_slot         // csp_slot s0_08
+{
+    std::string slot;
+};
+
+struct csp              // csp -1 or csp 10
+{
+    int sprite_id = -1;
+};
+
+struct spt              // spt alpha, s0_8, 255
+{
+    std::string prop_name;
+    std::string slot;
+    int value = 0;
+};
+
 struct aspt2            // aspt2 xpos, s0_08, 100
 {
     std::string move_type;
@@ -52,9 +86,18 @@ struct aspt2            // aspt2 xpos, s0_08, 100
     int duration_ms = 0;
 };
 
-struct csp_slot         // csp_slot s0_08
+struct sptwait          // sptwait s0_8, xpos
 {
     std::string slot;
+    std::string prop_name;
+};
+
+struct monocro          // monocro #808080 or monocro off
+{
+    bool enabled = false;
+    uint8_t r = 255;
+    uint8_t g = 255;
+    uint8_t b = 255;
 };
 
 struct flush            // flush 10, 167
@@ -75,11 +118,43 @@ struct bgmplay          // bgmplay 2, 71, 0
     int loop = 0;
 };
 
-struct seplay           // seplay 0, 28, 100   (or meplay)
+struct bgmstop          // bgmstop
+{
+};
+
+struct bgmfade          // bgmfade 1000
+{
+    int duration_ms = 1000;
+};
+
+struct seplay           // seplay 0, 28, 100
 {
     int channel = 1;
     int sound_id = 0;
     int volume = 100;
+};
+
+struct sestop           // sestop 0
+{
+    int channel = -1;
+};
+
+struct meplay           // meplay 1, 15, 80
+{
+    int channel = 1;
+    int sound_id = 0;
+    int volume = 100;
+};
+
+struct mestop           // mestop 1
+{
+    int channel = -1;
+};
+
+struct movie            // mpegplay "op1.mp4", 1
+{
+    std::string file_path;
+    bool click_to_skip = true;
 };
 
 struct speaker          // msgwnd_but
@@ -99,7 +174,7 @@ struct dialogue
     std::vector<dialogue_segment> segments;
 };
 
-struct jump             // goto *label / gosub *label
+struct jump             // goto *label or gosub *label
 {
     std::string target_label;
     bool is_gosub = false;
@@ -107,6 +182,43 @@ struct jump             // goto *label / gosub *label
 
 struct ret              // return
 {
+};
+
+enum class cmp_op : uint8_t
+{
+    EQ,     // ==
+    NEQ,    // !=
+    LT,     // <
+    GT,     // >
+    LTE,    // <=
+    GTE     // >=
+};
+
+struct set_var          // mov %105, 1
+{
+    int var_index = 0;
+    int value = 0;
+    bool is_add = false;
+};
+
+struct cond_jump        // if %105 == 1 goto *tea_party
+{
+    int var_index = 0;
+    cmp_op op = cmp_op::EQ;
+    int compare_value = 0;
+    std::string target_label;
+    bool is_gosub = false;
+};
+
+struct select_option
+{
+    std::string text;
+    std::string target_label;
+};
+
+struct select_menu      // select "option 1", *lbl1, "option 2", *lbl2
+{
+    std::vector<select_option> options;
 };
 
 struct wait_on_d        // wait_on_d 0 / wait_on_d -1
@@ -120,7 +232,7 @@ struct d_continue       // d_continue
 
 struct gstc             // gstc 2
 {
-    int channel = 0;   
+    int channel = 0;
 };
 
 struct agpt             // agpt quakeyamp, 0, 1000, 1
@@ -142,21 +254,34 @@ struct gptwait          // gptwait quakeyamp
     std::string prop_name;
 };
 
-
 using command = std::variant<
     lbg,
     lss,
-    aspt2,
+    lsp,
     csp_slot,
+    csp,
+    spt,
+    aspt2,
+    sptwait,
+    monocro,
     flush,
     waits,
     bgmplay,
+    bgmstop,
+    bgmfade,
     seplay,
+    sestop,
+    meplay,
+    mestop,
+    movie,
     speaker,
     textoff,
     dialogue,
     jump,
     ret,
+    set_var,
+    cond_jump,
+    select_menu,
     wait_on_d,
     d_continue,
     gstc,
