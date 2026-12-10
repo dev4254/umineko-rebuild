@@ -75,7 +75,7 @@ struct bgmplay          // bgmplay 2, 71, 0
     int loop = 0;
 };
 
-struct seplay           // seplay 0, 28, 100
+struct seplay           // seplay 0, 28, 100   (or meplay)
 {
     int channel = 1;
     int sound_id = 0;
@@ -109,6 +109,40 @@ struct ret              // return
 {
 };
 
+struct wait_on_d        // wait_on_d 0 / wait_on_d -1
+{
+    int marker_index = -1;
+};
+
+struct d_continue       // d_continue
+{
+};
+
+struct gstc             // gstc 2
+{
+    int channel = 0;   
+};
+
+struct agpt             // agpt quakeyamp, 0, 1000, 1
+{
+    std::string prop_name;
+    int target_value = 0;
+    int duration_ms = 0;
+    int easing_type = 0;
+};
+
+struct rumble           // rumble 63, 500
+{
+    int intensity = 0;
+    int duration_ms = 0;
+};
+
+struct gptwait          // gptwait quakeyamp
+{
+    std::string prop_name;
+};
+
+
 using command = std::variant<
     lbg,
     lss,
@@ -122,7 +156,13 @@ using command = std::variant<
     textoff,
     dialogue,
     jump,
-    ret
+    ret,
+    wait_on_d,
+    d_continue,
+    gstc,
+    agpt,
+    rumble,
+    gptwait
 >;
 
 struct script_data
