@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <cstring>
+#include <filesystem>
 #include <limits>
 
 namespace umi
@@ -63,7 +64,7 @@ namespace
 }
 
 // 1. Read raw binary data via Win32 API
-std::optional<std::vector<uint8_t>> read_binary(const std_fs::path& file_path)
+std::optional<std::vector<uint8_t>> read_binary(const std::filesystem::path& file_path)
 {
     scoped_handle file(::CreateFileW(
         file_path.c_str(),
@@ -120,12 +121,12 @@ std::optional<std::vector<uint8_t>> read_binary(const std_fs::path& file_path)
 }
 
 // 2. Write dynamic binary vector via Win32 API
-bool write_binary(const std_fs::path& file_path, const std::vector<uint8_t>& data)
+bool write_binary(const std::filesystem::path& file_path, const std::vector<uint8_t>& data)
 {
     if (file_path.has_parent_path())
     {
         std::error_code ec;
-        std_fs::create_directories(file_path.parent_path(), ec);
+        std::filesystem::create_directories(file_path.parent_path(), ec);
     }
 
     scoped_handle file(::CreateFileW(
@@ -171,7 +172,7 @@ bool write_binary(const std_fs::path& file_path, const std::vector<uint8_t>& dat
 }
 
 // 3. Read 2-byte text (UTF-16 LE / BE)
-std::optional<std::u16string> read_text_utf16(const std_fs::path& file_path)
+std::optional<std::u16string> read_text_utf16(const std::filesystem::path& file_path)
 {
     auto raw_opt = read_binary(file_path);
     if (!raw_opt.has_value())
@@ -226,12 +227,12 @@ std::optional<std::u16string> read_text_utf16(const std_fs::path& file_path)
 }
 
 // 4. Write 2-byte text (UTF-16 LE) directly without intermediate buffer copies
-bool write_text_utf16(const std_fs::path& file_path, const std::u16string& text, bool include_bom)
+bool write_text_utf16(const std::filesystem::path& file_path, const std::u16string& text, bool include_bom)
 {
     if (file_path.has_parent_path())
     {
         std::error_code ec;
-        std_fs::create_directories(file_path.parent_path(), ec);
+        std::filesystem::create_directories(file_path.parent_path(), ec);
     }
 
     scoped_handle file(::CreateFileW(
@@ -288,7 +289,7 @@ bool write_text_utf16(const std_fs::path& file_path, const std::u16string& text,
 }
 
 // 5. Fast Win32 existence check
-bool exists(const std_fs::path& file_path)
+bool exists(const std::filesystem::path& file_path)
 {
     const DWORD attrs = ::GetFileAttributesW(file_path.c_str());
     return (attrs != INVALID_FILE_ATTRIBUTES) && ((attrs & FILE_ATTRIBUTE_DIRECTORY) == 0);
