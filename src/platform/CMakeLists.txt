@@ -17,7 +17,7 @@ if(WIN32)
 
     target_sources(umi_platform
         PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/win32/filesystem_32.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/win32/filesystem_win32.cpp"
     )
 
 elseif(ANDROID)
