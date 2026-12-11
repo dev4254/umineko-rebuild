@@ -16,7 +16,7 @@ namespace lexer
     std::string_view file;
     uint32_t line = 0;
     uint32_t column = 0;
-  }
+  };
 
   enum class token_kind : uint8_t 
   {
@@ -25,22 +25,33 @@ namespace lexer
     STRING,           // "text"
     LABEL,            // *d123
     VARIABLE,         // %123
+    STRING_VARIABLE,  // $12
+    ARRAY_REF,        // ?arr
     COLOR,            // #FFF000
     COMMA,            // ,
-    OPERATOR,         // <, >, <=, >=, ==, !=
+    COLON,            // :
+    LPAREN,           // (
+    RPAREN,           // )
+    LBRACKET,         // [
+    RBRACKET,         // ]
+    PLUS,             // +
+    MINUS,            // -
+    STAR,             // *
+    SLASH,            // /
+    OPERATOR,         // <, >, <=, >=, ==, =, !=, <>, &, &&, |, ||
     TEXT,             
-    SEGMENT_END,      // [|], [@], [\], [#]
+    SEGMENT_END,      // [|], [@], [\], [#], [*], or bare @ and backslash
     END_OF_LINE,
     END_OF_FILE
-  }
+  };
 
   struct token 
   {
-    token_kind kind;
-    std::string_view text;
-    uint32_t number = 0;
+    token_kind kind = token_kind::END_OF_FILE;
+    std::u16string_view text;
+    int32_t number = 0;
     source_location loc;
-  }
+  };
 
   enum class diag_severity : uint8_t 
   { 
@@ -50,19 +61,19 @@ namespace lexer
 
   struct diagnostic 
   {
-    diag_severity severity;
+    diag_severity severity = diag_severity::ERROR;
     source_location loc;
-    std::string mesasage;
-  }
+    std::string message;
+  };
 
   struct lex_result 
   {
     std::vector<token> tokens;
     std::vector<diagnostic> diagnostics;
-  }
+  };
 
-  // source - data from file
-  lex_result tokenize(std::string_view source, std::string_view file_name);
+  // source - data from file, must outlive the tokens
+  lex_result tokenize(std::u16string_view source, std::string_view file_name);
 
 } // lexer
  
