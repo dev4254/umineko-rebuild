@@ -11,7 +11,7 @@ add_subdirectory(src/audio)
 add_subdirectory(src/graphics)
 
 set(APP_SOURCES
-    src/core/main.cpp
+    src/core/core.cpp
     src/core/config.cpp
     src/core/config.h
     src/core/vm.cpp
