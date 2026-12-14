@@ -8,7 +8,9 @@ target_compile_features(umi_platform PUBLIC cxx_std_17)
 target_include_directories(umi_platform
     PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/.."
 )
+
 
 if(WIN32)
     if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
@@ -18,6 +20,12 @@ if(WIN32)
     target_sources(umi_platform
         PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/win32/filesystem_win32.cpp"
+    )
+
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(umi_platform
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/linux/filesystem_linux.cpp"
     )
 
 elseif(ANDROID)
