@@ -1,0 +1,711 @@
+#ifndef UMI_COMPAT_UP
+#define UMI_COMPAT_UP
+
+#define xpos        "xpos"
+#define ypos        "ypos"
+#define scalex      "scalex"
+#define scaley      "scaley"
+#define alpha       "alpha"
+#define rot         "rot"
+#define breakup     "breakup"
+#define darken      "darken"
+#define quakexamp   "quakexamp"
+#define quakeyamp   "quakeyamp"
+#define quakexcycle "quakexcycle"
+#define quakeycycle "quakeycycle"
+#define visible     "visible"
+#define centrex     "centrex"
+#define centrey     "centrey"
+
+; ***** slots ***** 
+
+#define s0_0 0
+#define s0_1 1
+#define s0_2 2
+#define s0_3 3
+#define s0_4 4
+#define s0_5 5
+#define s0_6 6
+#define s0_7 7
+#define s0_8 8
+#define s0_9 9
+#define s0_10 10
+#define s0_11 11
+#define s0_12 12
+#define s0_13 13
+#define s0_14 14
+#define s0_15 15
+#define s0_16 16
+#define s0_17 17
+#define s0_18 18
+#define s0_19 19
+#define s0_20 20
+#define s0_21 21
+#define s0_22 22
+#define s0_23 23
+#define s0_24 24
+#define s0_25 25
+#define s0_26 26
+#define s0_27 27
+#define s0_28 28
+#define s0_29 29
+#define s0_30 30
+#define s0_31 31
+
+#define s1_0 1000
+#define s1_1 1001
+#define s1_2 1002
+#define s1_3 1003
+#define s1_4 1004
+#define s1_5 1005
+#define s1_6 1006
+#define s1_7 1007
+#define s1_8 1008
+#define s1_9 1009
+#define s1_10 1010
+#define s1_11 1011
+#define s1_12 1012
+#define s1_13 1013
+#define s1_14 1014
+#define s1_15 1015
+#define s1_16 1016
+#define s1_17 1017
+#define s1_18 1018
+#define s1_19 1019
+#define s1_20 1020
+#define s1_21 1021
+#define s1_22 1022
+#define s1_23 1023
+#define s1_24 1024
+#define s1_25 1025
+#define s1_26 1026
+#define s1_27 1027
+#define s1_28 1028
+#define s1_29 1029
+#define s1_30 1030
+#define s1_31 1031
+
+#define s2_0 2000
+#define s2_1 2001
+#define s2_2 2002
+#define s2_3 2003
+#define s2_4 2004
+#define s2_5 2005
+#define s2_6 2006
+#define s2_7 2007
+#define s2_8 2008
+#define s2_9 2009
+#define s2_10 2010
+#define s2_11 2011
+#define s2_12 2012
+#define s2_13 2013
+#define s2_14 2014
+#define s2_15 2015
+#define s2_16 2016
+#define s2_17 2017
+#define s2_18 2018
+#define s2_19 2019
+#define s2_20 2020
+#define s2_21 2021
+#define s2_22 2022
+#define s2_23 2023
+#define s2_24 2024
+#define s2_25 2025
+#define s2_26 2026
+#define s2_27 2027
+#define s2_28 2028
+#define s2_29 2029
+#define s2_30 2030
+#define s2_31 2031
+
+#define s3_0 3000
+#define s3_1 3001
+#define s3_2 3002
+#define s3_3 3003
+#define s3_4 3004
+#define s3_5 3005
+#define s3_6 3006
+#define s3_7 3007
+#define s3_8 3008
+#define s3_9 3009
+#define s3_10 3010
+#define s3_11 3011
+#define s3_12 3012
+#define s3_13 3013
+#define s3_14 3014
+#define s3_15 3015
+#define s3_16 3016
+#define s3_17 3017
+#define s3_18 3018
+#define s3_19 3019
+#define s3_20 3020
+#define s3_21 3021
+#define s3_22 3022
+#define s3_23 3023
+#define s3_24 3024
+#define s3_25 3025
+#define s3_26 3026
+#define s3_27 3027
+#define s3_28 3028
+#define s3_29 3029
+#define s3_30 3030
+#define s3_31 3031
+
+; ***** bools *****
+
+#define true  1
+#define false 0
+
+#include "set.umi"
+
+&set_witch_flag
+    get %_s, %_val
+    mod %_s, 1000
+    if %_s == 0 mov %3100, %_val
+    if %_s == 1 mov %3101, %_val
+    if %_s == 2 mov %3102, %_val
+    if %_s == 3 mov %3103, %_val
+    if %_s == 4 mov %3104, %_val
+    if %_s == 5 mov %3105, %_val
+    if %_s == 6 mov %3106, %_val
+    if %_s == 7 mov %3107, %_val
+    if %_s == 8 mov %3108, %_val
+    if %_s == 9 mov %3109, %_val
+    if %_s == 10 mov %3110, %_val
+    if %_s == 11 mov %3111, %_val
+    if %_s == 12 mov %3112, %_val
+    if %_s == 13 mov %3113, %_val
+    if %_s == 14 mov %3114, %_val
+    if %_s == 15 mov %3115, %_val
+    if %_s == 16 mov %3116, %_val
+    if %_s == 17 mov %3117, %_val
+    if %_s == 18 mov %3118, %_val
+    if %_s == 19 mov %3119, %_val
+    if %_s == 20 mov %3120, %_val
+return
+
+&get_witch_flag
+    get %_s
+    mod %_s, 1000
+    mov %0, 0
+    if %_s == 0 mov %0, %3100
+    if %_s == 1 mov %0, %3101
+    if %_s == 2 mov %0, %3102
+    if %_s == 3 mov %0, %3103
+    if %_s == 4 mov %0, %3104
+    if %_s == 5 mov %0, %3105
+    if %_s == 6 mov %0, %3106
+    if %_s == 7 mov %0, %3107
+    if %_s == 8 mov %0, %3108
+    if %_s == 9 mov %0, %3109
+    if %_s == 10 mov %0, %3110
+    if %_s == 11 mov %0, %3111
+    if %_s == 12 mov %0, %3112
+    if %_s == 13 mov %0, %3113
+    if %_s == 14 mov %0, %3114
+    if %_s == 15 mov %0, %3115
+    if %_s == 16 mov %0, %3116
+    if %_s == 17 mov %0, %3117
+    if %_s == 18 mov %0, %3118
+    if %_s == 19 mov %0, %3119
+    if %_s == 20 mov %0, %3120
+return
+
+; &format_audio_id (%900 = id -> $0 = "001")
+&format_audio_id
+    get %860
+    itoa $0, %860
+    if %860 < 10 then
+        mov $861, "00"
+        add $861, $0
+        mov $0, $861
+    else
+        if %860 < 100 then
+            mov $861, "0"
+            add $861, $0
+            mov $0, $861
+        end
+    end
+return
+
+&bgmplay
+    get %862, %863, %864
+    if %863 <= 0 mov %863, 100
+    call format_audio_id, %862
+    mov $862, "umib_"
+    add $862, $0
+    add $862, ".ogg"
+    play_bgm $862, %863, %864
+return
+
+&bgmplay2
+    call bgmplay %900, %901, %902
+return
+
+&seplay
+    get %862, %863, %864
+    if %864 <= 0 mov %864, 100
+    call format_audio_id, %863
+    mov $862, "umise_"
+    add $862, $0
+    add $862, ".ogg"
+    play_se %862, $862, %864
+return
+
+&meplay
+    get %862, %863, %864
+    if %864 <= 0 mov %864, 100
+    call format_audio_id, %863
+    mov $862, "umilse_"
+    add $862, $0
+    add $862, ".ogg"
+    play_me %862, $862, %864
+return
+
+; --- Backgrounds & Sprites ---
+
+&blend_mod
+    get %slot, $mode
+    set_slot %slot, "blend", $mode, 0
+return
+
+&blend_mod2
+    get %slot, $mode
+    set_slot %slot, "blend", $mode, 0
+return
+
+&blend_mode 
+    get %slot, $mode 
+    call blend_mod %slot, $mode 
+return 
+
+&blend_mode2 
+    get %slot, $mode 
+    call blend_mod2 %slot, $mode
+return 
+
+; lbg <%slot>, <$name>
+&lbg
+    get %slot, $name
+    if $name == "black" or $name == "white" then
+        load_tex %slot, $name
+        return
+    end
+    mov $path, PATH_TO_BG
+    add $path, $name
+    add $path, ".png"
+    load_tex %slot, $path
+return
+
+; lss <%slot>, <$name>, <$emotion>
+&lss
+    get %slot, $name, $emotion
+    mov $path, PATH_TO_SPR
+    add $path, $name
+    add $path, "/1/"
+    add $path, $name
+    add $path, "_"
+    add $path, $emotion
+    add $path, ".png"
+    load_tex %slot, $path
+return
+
+&lbg2
+    call lbg %900, $901
+return
+
+&csp_slot
+    get %slot
+    call get_witch_flag, %slot
+    if %0 == true then
+        set_slot %slot, "breakup", 1000, 700
+        set_slot %slot, "alpha", 0, 700
+        waits 700
+        call set_witch_flag, %slot, false
+    end
+    free_slot %slot
+return
+
+&csp_rst
+    get %slot
+    if %slot > 0 then
+        set_slot %slot, "xpos", 0, 0
+        set_slot %slot, "ypos", 0, 0
+        set_slot %slot, "scalex", 100, 0
+        set_slot %slot, "scaley", 100, 0
+        set_slot %slot, "alpha", 255, 0
+    end
+return
+
+&csp_grst
+return
+
+&drop_cache
+    get $name
+    evict_res $name
+return
+
+; --- Slot Transforms ---
+&spt
+    get $prop, %slot, %delta, %dur
+    set_slot %slot, $prop, %delta, %dur
+    waits %dur
+return
+
+&spt2
+    get $prop, %slot, %delta, %dur
+    set_slot %slot, $prop, %delta, %dur
+return
+
+&aspt
+    get $prop, %slot, %target, %dur
+    if $prop == "breakup" then
+        call set_witch_flag, %slot, true
+    end
+    set_slot %slot, $prop, %target, %dur
+    waits %dur
+return
+
+&aspt2
+    get $prop, %slot, %target, %dur
+    if $prop == "breakup" then
+        call set_witch_flag, %slot, true
+    end
+    if %dur > 0 then
+        mov %_last_spt_dur, %dur
+    end
+    set_slot %slot, $prop, %target, %dur
+return
+
+; sptwait <$prop>, <%slot> — wait until slot transform completes
+&sptwait
+    get $prop, %slot
+    if %_last_spt_dur > 0 then
+        waits %_last_spt_dur
+        mov %_last_spt_dur, 0
+    end
+return
+
+; sptwait2 <$prop>, <%slot>
+&sptwait2
+    call sptwait $900, %901
+return
+
+&vsp2
+    get %slot, %vis
+    set_slot %slot, "visible", %vis, 0
+return
+
+&mask_set
+    get %spr_id, $file, %set_id
+    ;mov $path, PATH_TO_MASK
+    add $path, $file 
+    add $path, ".png"
+    lsph %spr_id, $path, 0, 0
+return
+
+; --- Camera & Screen Rumble ---
+&agpt
+    get $prop, %val, %dur
+    if $prop == "quakexamp" and %dur > 0 then
+        quakex %val, %dur
+        return
+    end
+    if $prop == "quakeyamp" and %dur > 0 then
+        quakey %val, %dur
+        return
+    end
+return
+
+; gptwait <$prop> — wait until global camera shake finishes
+&gptwait
+    get $prop
+    if %_quake_end > 0 then
+        gettimer %_now
+        sub %_quake_end, %_now
+        if %_quake_end > 0 waits %_quake_end
+        mov %_quake_end, 0
+    end
+return
+
+; rumble <%amp>, <%dur>
+&rumble
+    get %amp, %dur
+    if %amp <= 0 mov %amp, 12
+    if %dur <= 0 mov %dur, 350
+    quakex %amp, %dur
+    quakey %amp, %dur
+    waits %dur
+return
+
+&lv
+    get %ch, $char_id, $voice_id
+
+    mov $path, PATH_VOICE
+    add $path, $char_id
+    add $path, "/"
+    add $path, $voice_id
+    add $path, ".ogg"
+
+    play_voice $path, 100
+return
+
+; --- Audio & Video ---
+&bgmstop
+    stop
+return
+
+&bgmfade
+    get %dur
+    bgmvol 0, %dur
+    waits %dur
+    stop
+return
+
+&vol_bgm
+    get %vol, %dur
+    bgmvol %vol, %dur
+return
+
+&vol_me
+    get %ch, %vol, %dur
+    add %ch, 16
+    chvol %ch, %vol, %dur
+return
+
+&sestop
+    get %ch
+    dwavestop %ch
+return
+
+&mestop
+    get %ch
+    add %ch, 16
+    dwavestop %ch
+return
+
+&vol_se
+    get %ch, %vol, %dur
+    chvol %ch, %vol
+return
+
+&vcutplay
+    get $file, %w, %h, %skip
+    mpegplay $file, %skip
+return
+
+; set_window_simple <%mode>
+&set_window_simple
+    get %mode
+    setwindow4 1
+return
+
+; set_name_window_non 
+&set_name_window_non
+    setwindow4 0
+    d_name ""
+return
+
+; set_name_window 
+&set_name_window
+    setwindow4 0
+return
+
+
+; wait_on_d <%marker> 
+&wait_on_d
+    get %marker
+    if %marker >= 0 then
+        waitvoice 0
+    end
+return
+
+; d_continue — resume async dialogue progression
+&d_continue
+    waitvoice 0
+return
+
+; gstc <%chapter_id> -> %0 (1 = unlocked/read, 0 = locked)
+&gstc
+    get %id
+    mov %_idx, 1000
+    add %_idx, %id
+
+    ; Read state from persistent chapter table (%1000 + id)
+    ; By default in standalone chapter mode return 1 if visited, else mark visited
+    mov %0, 1
+return
+
+; gstt <%tip_id> -> %0 (1 = tip unlocked, 0 = locked)
+&gstt
+    get %id
+    mov %_idx, 1300
+    add %_idx, %id
+    mov %0, 1
+return
+
+; new_chapter <$time>, <$title> — register current chapter metadata and reset local flags
+&new_chapter
+    get $time, $title
+    mov $cur_chapter_time, $time
+    mov $cur_chapter_title, $title
+    inc %chapters_started
+    cprint "[CHAPTER] ", $cur_chapter_time, " - ", $cur_chapter_title
+return
+
+; ch_done <$flag_name> — mark chapter flag as completed in session progress
+&ch_done
+    get $flag_name
+    if $flag_name != "" then
+        add $completed_chapters, "|"
+        add $completed_chapters, $flag_name
+        inc %chapters_finished
+        cprint "[CHAPTER DONE] ", $flag_name
+    end
+return
+
+&log_reset
+    evict_res "all"
+    bg "#000000", 1, 0
+    mov %skip_flg, 1
+return
+
+; --- Small UP Utilities (_csp, csp2, flg_p) ---
+&_csp
+    get %id
+    csp %id
+return
+
+&csp2
+    get %id
+    csp 465
+    csp 466
+    if %id > 0 csp %id
+return
+
+&flg_p
+    get %idx
+    mov %0, 0
+return
+
+&msgwnd
+    get $870
+    if $870 == "non" then
+        d_name ""
+        return
+    end
+    if $870 == "cur" then
+        return
+    end
+    d_name $870
+return
+
+
+; anim2 <%slot>, <$file>, <%mode>
+&anim2
+    get %slot, $file, %mode
+    animationplay %slot, $file, %mode
+return
+
+&anim 
+    get %slot, $file, %mode 
+    animationplay %slot, $file, %mode 
+return 
+
+&spriteset_enable
+    get %set_id
+    if %set_id <= 0 return
+
+    mov %_base, %set_id
+    mul %_base, 1000
+    mov %_i, 0
+
+    for %_i to 15 do
+        mov %_sl, %_base
+        add %_sl, %_i
+        set_slot %_sl, "visible", 1, 0
+        set_slot %_sl, "alpha", 255, 0
+        set_slot %_sl, "breakup", 0, 0
+    end
+return
+
+&reset_set
+    get %set_id
+    if %set_id <= 0 return
+    mov %_rs_id, -10
+    sub %_rs_id, %set_id
+    csp %_rs_id
+return
+
+&aspritesetpt
+    get $prop, %set_id, %target, %dur, %easing
+    mov %_base, %set_id
+    mul %_base, 1000
+    mov %_i, 0
+    for %_i to 15 do
+        mov %_sl, %_base
+        add %_sl, %_i
+        set_slot %_sl, $prop, %target, %dur
+    end
+return
+
+; spritesetptwait <$prop>, <%set_id> — wait until spriteset animation finishes
+&spritesetptwait
+    get $prop, %set_id
+
+    if %set_id == 1 and %_set1_dur > 0 then
+        waits %_set1_dur
+        mov %_set1_dur, 0
+        return
+    end
+    if %set_id == 2 and %_set2_dur > 0 then
+        waits %_set2_dur
+        mov %_set2_dur, 0
+        return
+    end
+    if %set_id == 3 and %_set3_dur > 0 then
+        waits %_set3_dur
+        mov %_set3_dur, 0
+        return
+    end
+return
+
+; z_order_override <%target_slot>, <%ref_slot>
+&z_order_override
+    get %target_slot, %ref_slot
+    set_slot %target_slot, "z_order", %ref_slot, 0
+return
+
+&z_order_override2
+    get %slot1, %slot2
+    call z_order_override, %slot1, %slot2
+return
+
+; vol_mix_fade <%dur> — fade out and stop all active ME and SE channels
+&vol_mix_fade
+    get %dur
+
+    ; Fade out ME channels (channels 16..31)
+    mov %_ch, 16
+    for %_ch to 31 do
+        chvol %_ch, -1, %dur
+    end
+
+    ; Fade out SE channels (channels 0..15)
+    mov %_ch, 0
+    for %_ch to 15 do
+        chvol %_ch, -1, %dur
+    end
+return
+
+&color_mod
+    get %slot, $col
+    set_slot %slot, "color", $col, 0
+return
+
+&color_mod2
+    get %slot, $col
+    set_slot %slot, "color", $col, 0
+return
+
+#endif ; UMI_COMPAT_UP
