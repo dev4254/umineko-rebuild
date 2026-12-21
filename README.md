@@ -118,7 +118,7 @@ end
 
 The engine consumes an average of 100 MB of RAM and VRAM during normal gameplay, and when holding `Ctrl` both reach up to 200 MB. GPU and CPU load are minimal, and on a static screen the load is practically zero since we lower the frame rate when nothing is moving. Keeping RAM and VRAM around 100 MB is achieved thanks to an efficient cleaner that strictly enforces the budget and periodically unloads the least recently used textures. The only downside is minor microstutters when holding `Ctrl`, and disk reads can reach up to 1 MB/s, though during normal play the hardware barely breaks a sweat. Below is a screenshot as proof.
 
-![Screen](blob/main/assets/images/Screenshot%202026-12-21%20182315.png)
+![Screen](https://github.com/dev4254/umineko-rebuild/blob/main/assets/images/Screenshot%202026-12-21%20182315.png)
 
 Note: 20 FPS here is because the scene is static, while advancing text runs at 60 FPS.
 
