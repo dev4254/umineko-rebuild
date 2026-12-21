@@ -122,6 +122,7 @@ namespace umi::audio
             m_voice_slot.buffer = nullptr;
             m_se_slots.clear();
             m_me_slots.clear();
+            m_active_voice_key.clear();
             SDL_UnlockAudioDevice(m_dev);
 
             SDL_CloseAudioDevice(m_dev);
@@ -129,6 +130,7 @@ namespace umi::audio
         }
 
         m_cache.clear();
+        m_gc.clear();
         m_current_bgm_id = -1;
         m_bgm_fading = false;
     }
@@ -139,7 +141,9 @@ namespace umi::audio
         stop_all_se();
         stop_all_me();
         stop_voice();
+        m_gc.clear();
         m_cache.clear();
+        m_active_voice_key.clear();
     }
 
     void audio_engine::set_category_dirs(
@@ -255,7 +259,10 @@ namespace umi::audio
 
         auto it = m_cache.find(full_path);
         if (it != m_cache.end())
+        {
+            m_gc.touch(full_path, it->second->samples.size() * sizeof(int16_t), SDL_GetTicks64());
             return it->second.get();
+        }
 
         SDL_AudioSpec src_spec{};
         std::vector<Uint8> raw_bytes;
@@ -360,8 +367,11 @@ namespace umi::audio
             std::memcpy(sb->samples.data(), raw_bytes.data(), raw_bytes.size());
         }
         const sound_buffer *ptr = sb.get();
+        const size_t bytes = sb->samples.size() * sizeof(int16_t);
         m_cache.emplace(full_path, std::move(sb));
+        m_gc.touch(full_path, bytes, SDL_GetTicks64());
         return ptr;
+
     }
     // --- BGM ------------------------------------------------------------------
     void audio_engine::play_bgm(int track_id, int volume, int loop)
@@ -569,13 +579,18 @@ namespace umi::audio
         }
         SDL_UnlockAudioDevice(m_dev);
     }
-    // --- Voice ----------------------------------------------------------------
+    // -------------------------------------------- Voice ----------------------------------------------------------------
     void audio_engine::play_voice(const std::string &char_id, const std::string &file_id, int volume)
     {
         if (m_dev == 0 || file_id.empty())
             return;
+
+        // we immediately stop and unload the previous volume from the RAM
+        stop_voice();
+
         const std::string voice_root = get_voice_dir();
-        const sound_buffer *buf = nullptr;
+        std::string resolved_path;
+
         if (!char_id.empty())
         {
             std::vector<std::string> cid_variants = {char_id};
@@ -593,28 +608,32 @@ namespace umi::audio
                         fs::path candidate = sub / (file_id + ext);
                         if (fs::exists(candidate))
                         {
-                            buf = load_or_get_sound(candidate.string());
-                            if (buf)
-                                break;
+                            resolved_path = candidate.string();
+                            break;
                         }
                     }
-                    if (buf)
+                    if (!resolved_path.empty())
                         break;
                 }
-                if (buf)
+                if (!resolved_path.empty())
                     break;
             }
         }
-        if (!buf && !char_id.empty())
+        if (resolved_path.empty() && !char_id.empty())
         {
             const fs::path sub = fs::path(voice_root) / char_id;
             if (fs::exists(sub))
-                buf = load_or_get_sound(resolve_in_dir(sub.string() + "/", file_id));
+                resolved_path = resolve_in_dir(sub.string() + "/", file_id);
         }
-        if (!buf)
-            buf = load_or_get_sound(resolve_in_dir(voice_root, file_id));
+        if (resolved_path.empty())
+            resolved_path = resolve_in_dir(voice_root, file_id);
+
+        const sound_buffer *buf = load_or_get_sound(resolved_path);
         if (!buf || buf->samples.empty())
             return;
+
+        m_active_voice_key = resolved_path;
+
         const float vol = clamp01(float(volume) / 100.0f);
         SDL_LockAudioDevice(m_dev);
         m_voice_slot.loop = false;
@@ -624,15 +643,25 @@ namespace umi::audio
         m_voice_slot.active.store(true, std::memory_order_release);
         SDL_UnlockAudioDevice(m_dev);
     }
+
     void audio_engine::stop_voice()
     {
         if (m_dev == 0)
             return;
+
         SDL_LockAudioDevice(m_dev);
         m_voice_slot.active.store(false, std::memory_order_release);
         m_voice_slot.buffer = nullptr;
         SDL_UnlockAudioDevice(m_dev);
+
+        if (!m_active_voice_key.empty())
+        {
+            m_cache.erase(m_active_voice_key);
+            m_gc.remove(m_active_voice_key);
+            m_active_voice_key.clear();
+        }
     }
+
     // --- Volume & Update ------------------------------------------------------
     void audio_engine::set_master_volume(float vol) { m_master_vol = clamp01(vol); }
     void audio_engine::set_bgm_volume(float vol) { m_bgm_mul = clamp01(vol); }
@@ -643,6 +672,11 @@ namespace umi::audio
     {
         if (m_dev == 0)
             return;
+        if (!m_active_voice_key.empty() && !m_voice_slot.active.load(std::memory_order_acquire))
+        {
+            stop_voice();
+        }
+
         const uint64_t now = SDL_GetTicks64();
         SDL_LockAudioDevice(m_dev);
         if (m_bgm_fading)
@@ -682,6 +716,52 @@ namespace umi::audio
             }
         }
         SDL_UnlockAudioDevice(m_dev);
+
+        if (now - m_last_gc_ms >= 1000)
+        {
+            m_last_gc_ms = now;
+            m_gc.collect(
+                now,
+                [this](const std::string &path) -> bool
+                {
+                    auto cit = m_cache.find(path);
+                    if (cit == m_cache.end())
+                        return false;
+                    const sound_buffer *target = cit->second.get();
+
+                    SDL_LockAudioDevice(m_dev);
+                    bool busy = false;
+                    if (m_bgm_slot.active.load(std::memory_order_relaxed) && m_bgm_slot.buffer == target)
+                        busy = true;
+                    if (!busy && m_voice_slot.active.load(std::memory_order_relaxed) && m_voice_slot.buffer == target)
+                        busy = true;
+                    if (!busy)
+                    {
+                        for (const auto &s : m_se_slots)
+                            if (s.active.load(std::memory_order_relaxed) && s.buffer == target)
+                            {
+                                busy = true;
+                                break;
+                            }
+                    }
+                    if (!busy)
+                    {
+                        for (const auto &m : m_me_slots)
+                            if (m.active.load(std::memory_order_relaxed) && m.buffer == target)
+                            {
+                                busy = true;
+                                break;
+                            }
+                    }
+                    SDL_UnlockAudioDevice(m_dev);
+                    return busy;
+                },
+                [this](const std::string &path)
+                {
+                    m_cache.erase(path);
+                });
+        }
+
     }
     // --- SDL Audio Callback Mixer ---------------------------------------------
     void SDLCALL audio_engine::audio_callback(void *userdata, Uint8 *stream, int len)
