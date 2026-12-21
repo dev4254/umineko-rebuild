@@ -226,7 +226,7 @@ namespace umi
                         const char16_t c = peek();
                         if (c == u';')
                             skip_to_eol();
-                        else if (c == u'*' || is_ident_start(c))
+                        else if (c == u'*' || c == u'&' || is_ident_start(c))
                             scan_command_line();
                         else
                             scan_text_line();
@@ -341,9 +341,9 @@ namespace umi
                         case u'=':
                             take(token_kind::OPERATOR, peek(1) == u'=' ? 2 : 1);
                             break;
-                        case u'&':
-                            take(token_kind::OPERATOR, peek(1) == u'&' ? 2 : 1);
-                            break;
+                        // case u'&':
+                        //     take(token_kind::OPERATOR, peek(1) == u'&' ? 2 : 1);
+                        //     break;
                         case u'|':
                             take(token_kind::OPERATOR, peek(1) == u'|' ? 2 : 1);
                             break;
@@ -359,6 +359,13 @@ namespace umi
                                 take(token_kind::OPERATOR, 2);
                             else
                                 skip_unexpected();
+                            break;
+
+                        case u'&':
+                            if (amp_is_label())
+                                scan_func_label();
+                            else
+                                take(token_kind::OPERATOR, peek(1) == u'&' ? 2 : 1);
                             break;
 
                         default:
@@ -417,7 +424,9 @@ namespace umi
                 }
 
                 void scan_numbered(token_kind kind, char16_t prefix)
-                {
+                {   
+                    (void)prefix;
+
                     const auto loc = here();
                     const auto begin = pos_;
                     advance();
@@ -432,7 +441,8 @@ namespace umi
 
                     if (!is_digit(peek()))
                     {
-                        error(loc, std::string("expected variable name or digits after '") + static_cast<char>(prefix) + "'");
+                        // single character '%' or '$' (used as a type marker in `arr name, $, 10`)
+                        emit(kind, begin, 1, 0, loc);
                         return;
                     }
 
@@ -489,6 +499,26 @@ namespace umi
                     while (is_ident_char(peek()))
                         advance();
                     emit(token_kind::LABEL, begin, pos_ - begin, 0, loc);
+                }
+
+                // "gosub &fn" or "&fn" at line start is a func_label, "%1 & %2" or "&&" is an operator
+                bool amp_is_label() const
+                {
+                    if (peek(1) == u'&' || !is_ident_start(peek(1)) || prev_ends_value())
+                        return false;
+                    if (prev_is_identifier())
+                        return preceded_by_blank();
+                    return true;
+                }
+
+                void scan_func_label()
+                {
+                    const auto loc = here();
+                    advance(); // skip '&'
+                    const auto begin = pos_;
+                    while (is_ident_char(peek()))
+                        advance();
+                    emit(token_kind::FUNC_LABEL, begin, pos_ - begin, 0, loc);
                 }
 
                 // returns 0xRRGGBB, or -1 if there is no #rrggbb at the cursor
