@@ -1,11 +1,21 @@
+// file:   eq.cpp
+// Author: dev4254 (github)
+// Copyright (c) 2026 dev4254
+// Low-level Screen Camera Shake, Color Overlays & Generic Particle Emitter
+
 #include "graphics/eq/eq.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
+
+#include "stb/stb_image.h"
+
+namespace stdfs = std::filesystem;
 
 namespace umi::graphics
 {
-
     namespace
     {
         constexpr float k_pi = 3.1415926535f;
@@ -31,15 +41,19 @@ namespace umi::graphics
 
     void eq_engine::shutdown()
     {
-        m_rain_layers.clear();
-        m_shards.clear();
+        m_emitters.clear();
+        m_z_overrides.clear();
+        for (auto &kv : m_tex_cache)
+        {
+            if (kv.second)
+                SDL_DestroyTexture(kv.second);
+        }
+        m_tex_cache.clear();
+
         m_shake = shake_state{};
         m_camera_offset = SDL_Point{0, 0};
         m_monocro_enabled = false;
         m_flash_active = false;
-        m_glass_cracked = false;
-        m_glass_shattering = false;
-        m_whirl_active = false;
         m_ren = nullptr;
     }
 
@@ -82,111 +96,7 @@ namespace umi::graphics
         m_shake_intensity = std::clamp(multiplier, 0.0f, 3.0f);
     }
 
-    // --- Rain Particle System -------------------------------------------------
-
-    void eq_engine::load_rain(const std::string &slot)
-    {
-        if (slot.empty())
-            return;
-
-        rain_layer &layer = m_rain_layers[slot];
-        layer.active = true;
-        layer.paused = false;
-        layer.behind_bg = false;
-        respawn_rain_layer(layer);
-    }
-
-    void eq_engine::set_rain_params(const std::string &slot, int density, int speed, int angle_deg)
-    {
-        if (slot.empty())
-            return;
-        if (density <= 0)
-        {
-            clear_rain(slot);
-            return;
-        }
-
-        rain_layer &layer = m_rain_layers[slot];
-        layer.active = true;
-        layer.density = std::clamp(int(float(density) * 0.85f), 80, 900);
-        layer.base_speed = std::clamp(float(speed) * 2.4f, 450.0f, 2600.0f);
-        layer.angle_rad = (angle_deg == 0) ? 0.115f : (float(angle_deg) * k_pi / 180.0f);
-        respawn_rain_layer(layer);
-    }
-
-    void eq_engine::set_rain_paused(const std::string &slot, bool paused)
-    {
-        auto it = m_rain_layers.find(slot);
-        if (it != m_rain_layers.end())
-            it->second.paused = paused;
-    }
-
-    void eq_engine::set_rain_behind_bg(const std::string &slot, bool behind)
-    {
-        auto it = m_rain_layers.find(slot);
-        if (it != m_rain_layers.end())
-            it->second.behind_bg = behind;
-    }
-
-    void eq_engine::clear_rain(const std::string &slot)
-    {
-        if (slot.empty())
-            return;
-        if (slot == "*" || slot == "-1")
-        {
-            m_rain_layers.clear();
-            return;
-        }
-        if (m_rain_layers.erase(slot) > 0)
-            return;
-
-        const std::string prefix = slot + "_";
-        for (auto it = m_rain_layers.begin(); it != m_rain_layers.end();)
-        {
-            if (it->first.rfind(prefix, 0) == 0)
-                it = m_rain_layers.erase(it);
-            else
-                ++it;
-        }
-    }
-
-    void eq_engine::clear_all_rain()
-    {
-        m_rain_layers.clear();
-    }
-
-    void eq_engine::respawn_rain_layer(rain_layer &layer)
-    {
-        layer.drops.resize(size_t(std::max(1, layer.density)));
-
-        const float margin_x = float(m_screen_h) * std::abs(std::tan(layer.angle_rad)) + 160.0f;
-        std::uniform_real_distribution<float> dist_x(-margin_x, float(m_screen_w) + margin_x);
-        std::uniform_real_distribution<float> dist_y(-float(m_screen_h), float(m_screen_h));
-        std::uniform_real_distribution<float> dist_01(0.0f, 1.0f);
-        std::uniform_real_distribution<float> dist_jitter(0.90f, 1.12f);
-
-        const float scale_h = float(m_screen_h) / 1080.0f;
-
-        for (auto &d : layer.drops)
-        {
-            const float u = dist_01(m_rng);
-            const float z = u * u;
-            const float jitter = dist_jitter(m_rng);
-
-            d.x = dist_x(m_rng);
-            d.y = dist_y(m_rng);
-
-            const float depth_speed = 0.45f + 1.10f * z;
-            d.speed = layer.base_speed * depth_speed * jitter * scale_h;
-
-            d.length = (14.0f + 54.0f * z) * jitter * scale_h;
-
-            const float base_alpha = 28.0f + 122.0f * z;
-            d.alpha = uint8_t(std::clamp(base_alpha * jitter, 22.0f, 165.0f));
-        }
-    }
-
-    // --- Overlays & Special FX ------------------------------------------------
+    // --- Overlays -------------------------------------------------------------
 
     void eq_engine::set_monochrome(bool enabled, uint8_t r, uint8_t g, uint8_t b)
     {
@@ -205,80 +115,242 @@ namespace umi::graphics
         m_flash_dur_ms = uint32_t(duration_ms);
     }
 
-    void eq_engine::spawn_glass_shards(bool shatter)
+    // --- Generic Slot Particle Emitter ----------------------------------------
+
+    SDL_Texture *eq_engine::load_or_get_particle_tex(const std::string &path, int &out_w, int &out_h)
     {
-        m_shards.clear();
-        const int count = shatter ? 48 : 18;
-        m_shards.reserve(size_t(count));
+        out_w = 0;
+        out_h = 0;
+        if (!m_ren || path.empty())
+            return nullptr;
 
-        std::uniform_real_distribution<float> dist_x(0.0f, float(m_screen_w));
-        std::uniform_real_distribution<float> dist_y(0.0f, float(m_screen_h));
-        std::uniform_real_distribution<float> dist_vx(-380.0f, 380.0f);
-        std::uniform_real_distribution<float> dist_vy(-250.0f, 150.0f);
-        std::uniform_real_distribution<float> dist_sz(24.0f, 75.0f);
-        std::uniform_real_distribution<float> dist_ang(0.0f, 6.28f);
-
-        for (int i = 0; i < count; ++i)
+        if (auto it = m_tex_cache.find(path); it != m_tex_cache.end() && it->second)
         {
-            glass_shard s;
-            s.x = dist_x(m_rng);
-            s.y = dist_y(m_rng);
-            s.vx = shatter ? dist_vx(m_rng) : 0.0f;
-            s.vy = shatter ? dist_vy(m_rng) : 0.0f;
-            s.size = dist_sz(m_rng) * (float(m_screen_h) / 1080.0f);
-            s.angle = dist_ang(m_rng);
-            s.vangle = shatter ? (dist_vx(m_rng) * 0.01f) : 0.0f;
-            m_shards.push_back(s);
+            SDL_QueryTexture(it->second, nullptr, nullptr, &out_w, &out_h);
+            return it->second;
         }
+
+        std::error_code ec;
+        if (!stdfs::is_regular_file(path, ec))
+            return nullptr;
+
+        int w = 0, h = 0, comp = 0;
+        unsigned char *pixels = stbi_load(path.c_str(), &w, &h, &comp, 4);
+        if (!pixels || w <= 0 || h <= 0)
+        {
+            if (pixels)
+                stbi_image_free(pixels);
+            return nullptr;
+        }
+
+        // convert black backed particle sprites to alpha if opaque
+        const size_t total = size_t(w) * size_t(h);
+        for (size_t i = 0; i < total; ++i)
+        {
+            const uint8_t r = pixels[i * 4 + 0];
+            const uint8_t g = pixels[i * 4 + 1];
+            const uint8_t b = pixels[i * 4 + 2];
+            const uint8_t a = pixels[i * 4 + 3];
+            const uint8_t luma = std::max({r, g, b});
+            pixels[i * 4 + 3] = (a < 250) ? a : luma;
+        }
+
+        SDL_Texture *tex = SDL_CreateTexture(m_ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w, h);
+        if (tex)
+        {
+            SDL_UpdateTexture(tex, nullptr, pixels, w * 4);
+            SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_ADD);
+            SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
+            m_tex_cache.emplace(path, tex);
+            out_w = w;
+            out_h = h;
+        }
+        stbi_image_free(pixels);
+        return tex;
     }
 
-    void eq_engine::trigger_screen_fx(const std::string &fx_name, int param)
+    void eq_engine::set_particle_base(const std::string &slot, const std::string &tex_path)
     {
-        (void)param;
-        const uint64_t now = SDL_GetTicks64();
+        if (slot.empty())
+            return;
 
-        if (fx_name == "show_glass")
-        {
-            m_glass_cracked = true;
-            m_glass_shattering = false;
-            m_fx_start_ms = now;
-            spawn_glass_shards(false);
-            trigger_flash(255, 255, 255, 140);
-        }
-        else if (fx_name == "break_glass3")
-        {
-            m_glass_cracked = false;
-            m_glass_shattering = true;
-            m_fx_start_ms = now;
-            spawn_glass_shards(true);
-            trigger_flash(255, 255, 255, 260);
-            trigger_shake(18, 18, 450, 40, true);
-        }
-        else if (fx_name == "show_whirl")
-        {
-            m_whirl_active = true;
-            m_whirl_start_ms = now;
-            m_whirl_dur_ms = 850;
-        }
+        particle_emitter &em = m_emitters[slot];
+        em.active = true;
+        em.paused = false;
+        if (auto ov = m_z_overrides.find(slot); ov != m_z_overrides.end())
+            em.z_order = ov->second;
+        else
+            em.z_order = std::atoi(slot.c_str());
+
+        em.tex = load_or_get_particle_tex(tex_path, em.tex_w, em.tex_h);
+        if (em.amount <= 0)
+            em.amount = 200;
+        respawn_emitter(em, true);
     }
 
-    void eq_engine::clear_screen_fx()
+    void eq_engine::set_particle_blend(const std::string &slot, const std::string &mode)
     {
-        m_glass_cracked = false;
-        m_glass_shattering = false;
-        m_whirl_active = false;
-        m_shards.clear();
+        auto it = m_emitters.find(slot);
+        if (it == m_emitters.end())
+            return;
+        it->second.blend_mode = (mode == "add") ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND;
     }
 
+    void eq_engine::set_particle_amount(const std::string &slot, int count)
+    {
+        if (slot.empty())
+            return;
+        if (count <= 0)
+        {
+            clear_particles(slot);
+            return;
+        }
+        particle_emitter &em = m_emitters[slot];
+        em.active = true;
+        em.amount = std::clamp(count, 1, 1200);
+        respawn_emitter(em, true);
+    }
+
+    void eq_engine::set_particle_speed(const std::string &slot, int speed)
+    {
+        if (slot.empty())
+            return;
+        particle_emitter &em = m_emitters[slot];
+        em.base_speed = std::max(10.0f, float(speed));
+        respawn_emitter(em, true);
+    }
+
+    void eq_engine::set_particle_wind(const std::string &slot, int wind)
+    {
+        if (slot.empty())
+            return;
+        particle_emitter &em = m_emitters[slot];
+        em.wind_x = float(wind);
+        em.angle_rad = (em.base_speed > 1.0f) ? std::atan2(em.wind_x, em.base_speed) : 0.0f;
+    }
+
+    void eq_engine::set_particle_style(const std::string &slot, int style)
+    {
+        if (slot.empty())
+            return;
+        particle_emitter &em = m_emitters[slot];
+        em.style = style;
+        respawn_emitter(em, true);
+    }
+
+    void eq_engine::set_particle_pause(const std::string &slot, bool paused)
+    {
+        auto it = m_emitters.find(slot);
+        if (it != m_emitters.end())
+            it->second.paused = paused;
+    }
+
+    void eq_engine::cover_particles(const std::string &slot)
+    {
+        auto it = m_emitters.find(slot);
+        if (it != m_emitters.end())
+            respawn_emitter(it->second, true);
+    }
+
+    void eq_engine::set_particle_z_order(const std::string &slot, const std::string &ref_slot)
+    {
+        if (slot.empty())
+            return;
+        if (ref_slot.empty())
+        {
+            m_z_overrides.erase(slot);
+            if (auto it = m_emitters.find(slot); it != m_emitters.end())
+                it->second.z_order = std::atoi(slot.c_str());
+            return;
+        }
+        const int ref_ord = std::atoi(ref_slot.c_str());
+        const int target_z = (ref_ord < 3) ? 2 : ref_ord;
+        m_z_overrides[slot] = target_z;
+        if (auto it = m_emitters.find(slot); it != m_emitters.end())
+            it->second.z_order = target_z;
+    }
+
+    void eq_engine::clear_particles(const std::string &slot)
+    {
+        if (slot.empty())
+            return;
+        if (slot == "*" || slot == "-1")
+        {
+            m_emitters.clear();
+            return;
+        }
+        m_emitters.erase(slot);
+    }
+
+    void eq_engine::clear_all_particles()
+    {
+        m_emitters.clear();
+    }
+
+    bool eq_engine::has_active_particles() const
+    {
+        for (const auto &kv : m_emitters)
+            if (kv.second.active && !kv.second.paused && !kv.second.items.empty())
+                return true;
+        return false;
+    }
+
+    void eq_engine::respawn_emitter(particle_emitter &em, bool spread_full_screen)
+    {
+        if (em.amount <= 0)
+            return;
+        em.items.resize(size_t(em.amount));
+
+        const float sx = float(m_screen_w) / 1920.0f;
+        const float sy = float(m_screen_h) / 1080.0f;
+        const float margin_x = float(m_screen_h) * std::abs(std::tan(em.angle_rad)) + 160.0f;
+
+        std::uniform_real_distribution<float> dist_x(-margin_x, float(m_screen_w) + margin_x);
+        std::uniform_real_distribution<float> dist_y(
+            spread_full_screen ? -float(m_screen_h) : -float(m_screen_h) * 0.4f,
+            spread_full_screen ? float(m_screen_h) : 0.0f);
+        std::uniform_real_distribution<float> dist_01(0.0f, 1.0f);
+        std::uniform_real_distribution<float> dist_phase(0.0f, 2.0f * k_pi);
+
+        const float base_w = (em.tex_w > 0) ? float(em.tex_w) : 4.0f;
+        const float base_h = (em.tex_h > 0) ? float(em.tex_h) : 96.0f;
+
+        for (auto &p : em.items)
+        {
+            const float u = dist_01(m_rng);
+            const float z = u * u;
+            p.x = dist_x(m_rng);
+            p.y = dist_y(m_rng);
+            p.phase = dist_phase(m_rng);
+
+            if (em.style == 2)
+            {
+                // floating glowing particles / orbs
+                p.speed = (45.0f + 85.0f * z) * sy;
+                p.sway_amp = (18.0f + 35.0f * (1.0f - z)) * sx;
+                const float sc = (0.45f + 0.65f * z);
+                p.width = std::max(6.0f, base_w * sc * sx);
+                p.length = std::max(6.0f, base_h * sc * sy);
+                p.alpha = uint8_t(std::clamp(110.0f + 130.0f * z, 90.0f, 245.0f));
+            }
+            else
+            {
+                // falling streaks (rain / heavy rain)
+                p.speed = em.base_speed * (0.65f + 0.85f * z) * sy;
+                p.sway_amp = 0.0f;
+                const float sc = (0.85f + 1.05f * z);
+                p.width = std::max(4.0f, base_w * (0.95f + 0.90f * z) * sx);
+                p.length = std::max(70.0f, base_h * sc * sy);
+                p.alpha = uint8_t(std::clamp(160.0f + 95.0f * z, 150.0f, 255.0f));
+            }
+        }
+    }
     // --- Frame Update ---------------------------------------------------------
-
     void eq_engine::update()
     {
         const uint64_t now = SDL_GetTicks64();
         const float dt = std::clamp(float(now - m_last_update_ms) / 1000.0f, 0.0f, 0.05f);
         m_last_update_ms = now;
-
-        // 1. Update Screen Shake
         if (m_shake.active)
         {
             const uint64_t elapsed = (now >= m_shake.start_ms) ? (now - m_shake.start_ms) : 0;
@@ -291,130 +363,100 @@ namespace umi::graphics
                 const float progress = float(elapsed) / float(m_shake.duration_ms);
                 const float env = m_shake.decay ? (1.0f - progress) : 1.0f;
                 const float phase = (float(elapsed) / float(m_shake.cycle_ms)) * (2.0f * k_pi);
-
                 const float scale_x = (float(m_screen_w) / 1920.0f) * m_shake_intensity;
                 const float scale_y = (float(m_screen_h) / 1080.0f) * m_shake_intensity;
-
                 m_camera_offset.x = int(std::lround(std::sin(phase) * m_shake.amp_x * env * scale_x));
                 m_camera_offset.y = int(std::lround(std::cos(phase * 1.15f) * m_shake.amp_y * env * scale_y));
             }
         }
-
-        // 2. Update Rain Particles
-        for (auto &kv : m_rain_layers)
+        for (auto &kv : m_emitters)
         {
-            rain_layer &layer = kv.second;
-            if (!layer.active || layer.paused)
+            particle_emitter &em = kv.second;
+            if (!em.active || em.paused || em.items.empty())
                 continue;
-
-            const float sin_a = std::sin(layer.angle_rad);
-            const float cos_a = std::cos(layer.angle_rad);
-
-            for (auto &d : layer.drops)
+            const float margin_x = float(m_screen_h) * std::abs(std::tan(em.angle_rad)) + 160.0f;
+            const int span_x = std::max(1, int(float(m_screen_w) + margin_x * 2.0f));
+            for (auto &p : em.items)
             {
-                d.x += sin_a * d.speed * dt;
-                d.y += cos_a * d.speed * dt;
-
-                if (d.y - d.length > float(m_screen_h))
+                if (em.style == 2)
                 {
-                    d.y = -d.length - float(m_rng() % 120);
-                    d.x = float(int(m_rng() % (m_screen_w + 300)) - 150);
+                    p.phase += dt * 1.8f;
+                    p.y -= p.speed * dt;
+                    p.x += (em.wind_x * 0.25f + std::cos(p.phase) * p.sway_amp) * dt;
+                    if (p.y + p.length < 0.0f)
+                    {
+                        p.y = float(m_screen_h) + p.length;
+                        p.x = float(int(m_rng() % span_x)) - margin_x;
+                    }
+                }
+                else
+                {
+                    p.x += em.wind_x * dt;
+                    p.y += p.speed * dt;
+                    if (p.y - p.length > float(m_screen_h))
+                    {
+                        p.y = -p.length - float(m_rng() % 120);
+                        p.x = float(int(m_rng() % span_x)) - margin_x;
+                    }
                 }
             }
         }
-
-        // 3. Update Flash
         if (m_flash_active)
         {
             const uint64_t elapsed = (now >= m_flash_start_ms) ? (now - m_flash_start_ms) : 0;
             if (elapsed >= m_flash_dur_ms)
                 m_flash_active = false;
         }
+    }
+    // ----------------------------------- Rendering ------------------------------------------------------------
+    void eq_engine::render_emitter(const particle_emitter &em)
+    {
+        if (!m_ren || !em.active || em.items.empty())
+            return;
+        if (em.tex)
+        {
+            const double angle_deg = double(-em.angle_rad * 180.0f / k_pi);
+            SDL_SetTextureBlendMode(em.tex, em.blend_mode);
+            SDL_SetTextureColorMod(em.tex, 240, 248, 255);
+            for (const auto &p : em.items)
+            {
+                SDL_SetTextureAlphaMod(em.tex, p.alpha);
+                const SDL_FRect dst{p.x - p.width * 0.5f, p.y - p.length, p.width, p.length};
+                const SDL_FPoint pivot{p.width * 0.5f, p.length};
+                SDL_RenderCopyExF(m_ren, em.tex, nullptr, &dst, angle_deg, &pivot, SDL_FLIP_NONE);
+            }
+            return;
+        }
 
-        // 4. Update Glass Shards
-        if (m_glass_shattering)
+        SDL_SetRenderDrawBlendMode(m_ren, em.blend_mode);
+        const float sin_a = std::sin(em.angle_rad);
+        const float cos_a = std::cos(em.angle_rad);
+        for (const auto &p : em.items)
         {
-            const float gravity = 1450.0f * (float(m_screen_h) / 1080.0f);
-            for (auto &s : m_shards)
-            {
-                s.vy += gravity * dt;
-                s.x += s.vx * dt;
-                s.y += s.vy * dt;
-                s.angle += s.vangle * dt;
-            }
-            if (now - m_fx_start_ms > 1800)
-            {
-                m_glass_shattering = false;
-                m_shards.clear();
-            }
-        }
-        else if (m_glass_cracked)
-        {
-            if (now - m_fx_start_ms > 900)
-            {
-                m_glass_cracked = false;
-                m_shards.clear();
-            }
-        }
-        // 5. Update Whirl Vortex
-        if (m_whirl_active)
-        {
-            if (now - m_whirl_start_ms >= m_whirl_dur_ms)
-                m_whirl_active = false;
-        }
-    }
-    // --- Rendering ------------------------------------------------------------
-    void eq_engine::render_rain_layer(const rain_layer &layer)
-    {
-        if (!layer.active || layer.paused || layer.drops.empty())
-            return;
-        SDL_SetRenderDrawBlendMode(m_ren, SDL_BLENDMODE_BLEND);
-        const float sin_a = std::sin(layer.angle_rad);
-        const float cos_a = std::cos(layer.angle_rad);
-        for (const auto &d : layer.drops)
-        {
-            SDL_SetRenderDrawColor(m_ren, 210, 225, 245, d.alpha);
-            const int x1 = int(std::lround(d.x));
-            const int y1 = int(std::lround(d.y));
-            const int x2 = int(std::lround(d.x - sin_a * d.length));
-            const int y2 = int(std::lround(d.y - cos_a * d.length));
+            SDL_SetRenderDrawColor(m_ren, 235, 245, 255, p.alpha);
+            const int x1 = int(std::lround(p.x));
+            const int y1 = int(std::lround(p.y));
+            const int x2 = int(std::lround(p.x - sin_a * p.length));
+            const int y2 = int(std::lround(p.y - cos_a * p.length));
             SDL_RenderDrawLine(m_ren, x1, y1, x2, y2);
+            SDL_RenderDrawLine(m_ren, x1 + 1, y1, x2 + 1, y2);
         }
     }
-    void eq_engine::render_window_weather()
+    void eq_engine::render_particles_at(int before_slot)
     {
         if (!m_ren)
             return;
-        // Render rain layers pushed behind room walls via z_order_override (e.g. s0_11 -> s0_1)
-        for (const auto &kv : m_rain_layers)
-        {
-            if (kv.second.behind_bg)
-                render_rain_layer(kv.second);
-        }
-    }
-    void eq_engine::render_back_weather()
-    {
-        if (!m_ren)
-            return;
-        // Render finer background rain slots (e.g. "s0_7") behind sprites
-        for (const auto &kv : m_rain_layers)
-        {
-            if (!kv.second.behind_bg && kv.first == "s0_7")
-                render_rain_layer(kv.second);
-        }
+        for (const auto &kv : m_emitters)
+            if (kv.second.z_order == before_slot)
+                render_emitter(kv.second);
     }
     void eq_engine::render_front_fx()
     {
         if (!m_ren)
             return;
-        const uint64_t now = SDL_GetTicks64();
-        // 1. Render foreground rain layers (not pushed behind room walls)
-        for (const auto &kv : m_rain_layers)
-        {
-            if (!kv.second.behind_bg && kv.first != "s0_7")
-                render_rain_layer(kv.second);
-        }
-        // 2. Render Monochrome / Sepia / Red tint overlay
+        for (const auto &kv : m_emitters)
+            if (kv.second.z_order >= 8)
+                render_emitter(kv.second);
         if (m_monocro_enabled)
         {
             SDL_SetRenderDrawBlendMode(m_ren, SDL_BLENDMODE_MOD);
@@ -423,55 +465,9 @@ namespace umi::graphics
             SDL_RenderFillRect(m_ren, &full);
             SDL_SetRenderDrawBlendMode(m_ren, SDL_BLENDMODE_BLEND);
         }
-        // 3. Render Glass Cracks / Shattering Shards
-        if ((m_glass_cracked || m_glass_shattering) && !m_shards.empty())
-        {
-            SDL_SetRenderDrawBlendMode(m_ren, SDL_BLENDMODE_BLEND);
-            const float fade = m_glass_shattering
-                                   ? std::clamp(1.0f - float(now - m_fx_start_ms) / 1800.0f, 0.0f, 1.0f)
-                                   : std::clamp(1.0f - float(now - m_fx_start_ms) / 900.0f, 0.0f, 1.0f);
-            const Uint8 alpha = Uint8(std::lround(fade * 190.0f));
-            for (const auto &s : m_shards)
-            {
-                const float c = std::cos(s.angle) * s.size;
-                const float sn = std::sin(s.angle) * s.size;
-                SDL_Point pts[4] = {
-                    {int(s.x - c), int(s.y - sn)},
-                    {int(s.x + sn), int(s.y - c * 0.6f)},
-                    {int(s.x + c), int(s.y + sn)},
-                    {int(s.x - c), int(s.y - sn)}};
-                SDL_SetRenderDrawColor(m_ren, 235, 245, 255, alpha);
-                SDL_RenderDrawLines(m_ren, pts, 4);
-            }
-        }
-        // 4. Render Witch Board Whirl Transition
-        if (m_whirl_active)
-        {
-            const float t = std::clamp(float(now - m_whirl_start_ms) / float(m_whirl_dur_ms), 0.0f, 1.0f);
-            const float env = std::sin(t * k_pi);
-            const Uint8 alpha = Uint8(std::lround(env * 160.0f));
-            SDL_SetRenderDrawBlendMode(m_ren, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderDrawColor(m_ren, 255, 215, 90, alpha);
-            const int cx = m_screen_w / 2;
-            const int cy = m_screen_h / 2;
-            const float max_r = float(std::max(m_screen_w, m_screen_h)) * 0.65f;
-            for (int ring = 1; ring <= 6; ++ring)
-            {
-                const float r = max_r * (float(ring) / 6.0f) * (1.0f - t * 0.5f);
-                constexpr int k_segs = 36;
-                SDL_Point poly[k_segs + 1];
-                for (int i = 0; i <= k_segs; ++i)
-                {
-                    const float a = (float(i) / float(k_segs)) * 2.0f * k_pi + t * 8.0f + float(ring);
-                    poly[i].x = cx + int(std::cos(a) * r);
-                    poly[i].y = cy + int(std::sin(a) * r);
-                }
-                SDL_RenderDrawLines(m_ren, poly, k_segs + 1);
-            }
-        }
-        // 5. Render Screen Flash (Impact / Lightning / Red Truth)
         if (m_flash_active)
         {
+            const uint64_t now = SDL_GetTicks64();
             const float t = std::clamp(float(now - m_flash_start_ms) / float(m_flash_dur_ms), 0.0f, 1.0f);
             const Uint8 alpha = Uint8(std::lround((1.0f - t) * float(m_flash_color.a)));
             SDL_SetRenderDrawBlendMode(m_ren, SDL_BLENDMODE_BLEND);
