@@ -1,0 +1,16 @@
+#ifndef UMI_SET
+#define UMI_SET
+
+; ***** pathes *****
+
+#define PATH_TO_SPR   "D:/umineko-rebuild/assets/sprites/"
+#define PATH_TO_BG    "D:/umineko-rebuild/assets/bg/"
+#define PATH_TO_MASK  "D:/umienko-rebuild/assets/bg/"
+#define PATH_TO_VOICE "D:/umineko-rebuild/assets/voice/"
+#define ROOT_DIR      "D:/umineko-rebuild/scripts/"
+
+; ***** language ***** 
+
+#define ENGLISH
+
+#endif ; UMI_SET
