@@ -34,7 +34,22 @@ namespace umi
         bool init(SDL_Renderer *renderer, const std::string &movie_dir, int screen_w = 1920, int screen_h = 1080);
         void shutdown();
 
-        bool play(const std::string &filename_or_id, skip_mode mode = skip_mode::enter_or_mouse);
+        bool play(
+            const std::string &filename_or_id,
+            skip_mode mode = skip_mode::enter_or_mouse,
+            int crop_w = 0,
+            int crop_h = 0);
+
+        bool play_animation(
+            const std::string &slot,
+            const std::string &filename_or_id,
+            bool loop = false,
+            bool force_luma_matte = true);
+
+        void stop_slot(const std::string &slot);
+        bool is_overlay_mode() const { return m_overlay_mode; }
+        const std::string &active_slot() const { return m_target_slot; }
+        void set_blend_mode(SDL_BlendMode bm);
 
         void stop();
         void handle_event(const SDL_Event &e);
@@ -45,7 +60,26 @@ namespace umi
         bool is_playing() const { return m_playing; }
         void set_volume(float vol_0_to_1);
 
+        void set_screen_size(int w, int h)
+        {
+            if (w > 0 && h > 0)
+            {
+                m_screen_w = w;
+                m_screen_h = h;
+            }
+        }
+
     private:
+        bool m_overlay_mode = false;
+        bool m_loop = false;
+        bool m_luma_matte = false;
+        std::string m_target_slot;
+        SDL_BlendMode m_blend_mode = SDL_BLENDMODE_BLEND;
+        std::vector<uint8_t> m_rgba_buffer;
+
+        int m_crop_w = 0;
+        int m_crop_h = 0;
+
         std::string resolve_movie_path(const std::string &filename_or_id) const;
         bool decode_next_frame();
 
