@@ -50,9 +50,164 @@ namespace umi
         m_ren = nullptr;
     }
 
+    void video::set_blend_mode(SDL_BlendMode bm)
+    {
+        m_blend_mode = bm;
+        if (m_video_tex)
+            SDL_SetTextureBlendMode(m_video_tex, m_blend_mode);
+    }
+
+    void video::stop_slot(const std::string &slot)
+    {
+        if (m_playing && m_overlay_mode && (slot == m_target_slot || slot == "*" || slot == "-1"))
+            stop();
+    }
+
+    bool video::play_animation(
+        const std::string &slot,
+        const std::string &filename_or_id,
+        bool loop,
+        bool force_luma_matte)
+    {
+        if (!play(filename_or_id, skip_mode::none, 0, 0))
+            return false;
+
+        m_overlay_mode = true;
+        m_loop = loop;
+        m_target_slot = slot;
+        m_blend_mode = SDL_BLENDMODE_BLEND;
+
+        const std::string full_path = resolve_movie_path(filename_or_id);
+        std::string ext = fs::path(full_path).extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c)
+                       { return static_cast<char>(std::tolower(c)); });
+
+        // For .m2v, turn on the splicing of the upper (RGB) and lower (Alpha) halves
+        const bool use_matte = (ext == ".m2v") && force_luma_matte && (m_video_h >= 512);
+        if (use_matte)
+        {
+            m_luma_matte = true;
+            if (m_video_tex)
+                SDL_DestroyTexture(m_video_tex);
+            if (m_sws_ctx)
+                sws_freeContext(m_sws_ctx);
+
+            const int out_h = m_video_h / 2;
+            m_video_tex = SDL_CreateTexture(
+                m_ren,
+                SDL_PIXELFORMAT_RGBA32,
+                SDL_TEXTUREACCESS_STREAMING,
+                m_video_w,
+                out_h);
+            SDL_SetTextureBlendMode(m_video_tex, m_blend_mode);
+            SDL_SetTextureScaleMode(m_video_tex, SDL_ScaleModeLinear);
+
+            m_sws_ctx = sws_getContext(
+                m_video_w, m_video_h, m_vdec_ctx->pix_fmt,
+                m_video_w, m_video_h, AV_PIX_FMT_RGBA,
+                SWS_BILINEAR, nullptr, nullptr, nullptr);
+
+            m_rgba_buffer.resize(size_t(m_video_w) * size_t(m_video_h) * 4);
+            m_has_frame = false;
+            decode_next_frame();
+        }
+        return true;
+    }
+
     void video::set_volume(float vol_0_to_1)
     {
         m_volume = std::clamp(vol_0_to_1, 0.0f, 1.0f);
+    }
+
+    void video::stop()
+    {
+        m_playing = false;
+        m_has_frame = false;
+        m_video_finished = false;
+        m_overlay_mode = false;
+        m_loop = false;
+        m_luma_matte = false;
+        m_target_slot.clear();
+        m_rgba_buffer.clear();
+        m_crop_w = 0;
+        m_crop_h = 0;
+
+        if (m_audio_dev > 0)
+        {
+            SDL_ClearQueuedAudio(m_audio_dev);
+            SDL_CloseAudioDevice(m_audio_dev);
+            m_audio_dev = 0;
+        }
+
+        if (m_video_tex)
+        {
+            SDL_DestroyTexture(m_video_tex);
+            m_video_tex = nullptr;
+        }
+
+        if (m_sws_ctx)
+        {
+            sws_freeContext(m_sws_ctx);
+            m_sws_ctx = nullptr;
+        }
+
+        if (m_swr_ctx)
+        {
+            swr_free(&m_swr_ctx);
+            m_swr_ctx = nullptr;
+        }
+
+        if (m_yuv_buffer)
+        {
+            av_free(m_yuv_buffer);
+            m_yuv_buffer = nullptr;
+        }
+
+        if (m_yuv_frame)
+        {
+            av_frame_free(&m_yuv_frame);
+            m_yuv_frame = nullptr;
+        }
+
+        if (m_vframe)
+        {
+            av_frame_free(&m_vframe);
+            m_vframe = nullptr;
+        }
+
+        if (m_aframe)
+        {
+            av_frame_free(&m_aframe);
+            m_aframe = nullptr;
+        }
+
+        if (m_packet)
+        {
+            av_packet_free(&m_packet);
+            m_packet = nullptr;
+        }
+
+        if (m_vdec_ctx)
+        {
+            avcodec_free_context(&m_vdec_ctx);
+            m_vdec_ctx = nullptr;
+        }
+
+        if (m_adec_ctx)
+        {
+            avcodec_free_context(&m_adec_ctx);
+            m_adec_ctx = nullptr;
+        }
+
+        if (m_fmt_ctx)
+        {
+            avformat_close_input(&m_fmt_ctx);
+            m_fmt_ctx = nullptr;
+        }
+
+        m_video_stream = -1;
+        m_audio_stream = -1;
     }
 
     std::string video::resolve_movie_path(const std::string &filename_or_id) const
@@ -73,7 +228,7 @@ namespace umi
         if (fs::exists(in_dir))
             return in_dir.string();
 
-        static const char *exts[] = {".mp4", ".mkv", ".avi", ".wmv", ".mpg", ".mpeg", ".webm", ".mov"};
+        static const char *exts[] = {".mp4", ".m2v", ".mkv", ".avi", ".wmv", ".mpg", ".mpeg", ".webm", ".mov"};
         for (const char *ext : exts)
         {
             fs::path cand = fs::path(m_movie_dir) / (clean_id + ext);
@@ -104,7 +259,7 @@ namespace umi
         return "";
     }
 
-    bool video::play(const std::string &filename_or_id, skip_mode mode)
+    bool video::play(const std::string &filename_or_id, skip_mode mode, int crop_w, int crop_h)
     {
         stop();
         if (!m_ren)
@@ -115,6 +270,22 @@ namespace umi
         {
             SDL_Log("video: movie not found '%s' in '%s'", filename_or_id.c_str(), m_movie_dir.c_str());
             return false;
+        }
+
+        std::string ext = fs::path(full_path).extension().string();
+        std::transform(ext.begin(), ext.end(), ext.begin(),
+                       [](unsigned char c)
+                       { return static_cast<char>(std::tolower(c)); });
+
+        if (ext == ".mp4")
+        {
+            m_crop_w = 0;
+            m_crop_h = 0;
+        }
+        else
+        {
+            m_crop_w = crop_w;
+            m_crop_h = crop_h;
         }
 
         if (avformat_open_input(&m_fmt_ctx, full_path.c_str(), nullptr, nullptr) < 0)
@@ -241,89 +412,6 @@ namespace umi
         return true;
     }
 
-    void video::stop()
-    {
-        m_playing = false;
-        m_has_frame = false;
-        m_video_finished = false;
-
-        if (m_audio_dev > 0)
-        {
-            SDL_ClearQueuedAudio(m_audio_dev);
-            SDL_CloseAudioDevice(m_audio_dev);
-            m_audio_dev = 0;
-        }
-
-        if (m_video_tex)
-        {
-            SDL_DestroyTexture(m_video_tex);
-            m_video_tex = nullptr;
-        }
-
-        if (m_sws_ctx)
-        {
-            sws_freeContext(m_sws_ctx);
-            m_sws_ctx = nullptr;
-        }
-
-        if (m_swr_ctx)
-        {
-            swr_free(&m_swr_ctx);
-            m_swr_ctx = nullptr;
-        }
-
-        if (m_yuv_buffer)
-        {
-            av_free(m_yuv_buffer);
-            m_yuv_buffer = nullptr;
-        }
-
-        if (m_yuv_frame)
-        {
-            av_frame_free(&m_yuv_frame);
-            m_yuv_frame = nullptr;
-        }
-
-        if (m_vframe)
-        {
-            av_frame_free(&m_vframe);
-            m_vframe = nullptr;
-        }
-
-        if (m_aframe)
-        {
-            av_frame_free(&m_aframe);
-            m_aframe = nullptr;
-        }
-
-        if (m_packet)
-        {
-            av_packet_free(&m_packet);
-            m_packet = nullptr;
-        }
-
-        if (m_vdec_ctx)
-        {
-            avcodec_free_context(&m_vdec_ctx);
-            m_vdec_ctx = nullptr;
-        }
-
-        if (m_adec_ctx)
-        {
-            avcodec_free_context(&m_adec_ctx);
-            m_adec_ctx = nullptr;
-        }
-
-        if (m_fmt_ctx)
-        {
-            avformat_close_input(&m_fmt_ctx);
-            m_fmt_ctx = nullptr;
-        }
-
-        m_video_stream = -1;
-        m_audio_stream = -1;
-    }
-
     void video::handle_event(const SDL_Event &e)
     {
         if (!m_playing || m_skip_mode == skip_mode::none)
@@ -350,17 +438,51 @@ namespace umi
             int ret = avcodec_receive_frame(m_vdec_ctx, m_vframe);
             if (ret == 0)
             {
-                sws_scale(
-                    m_sws_ctx,
-                    m_vframe->data, m_vframe->linesize,
-                    0, m_video_h,
-                    m_yuv_frame->data, m_yuv_frame->linesize);
+                if (m_luma_matte && !m_rgba_buffer.empty())
+                {
+                    uint8_t *dst_planes[4] = {m_rgba_buffer.data(), nullptr, nullptr, nullptr};
+                    int dst_linesize[4] = {m_video_w * 4, 0, 0, 0};
 
-                SDL_UpdateYUVTexture(
-                    m_video_tex, nullptr,
-                    m_yuv_frame->data[0], m_yuv_frame->linesize[0],
-                    m_yuv_frame->data[1], m_yuv_frame->linesize[1],
-                    m_yuv_frame->data[2], m_yuv_frame->linesize[2]);
+                    sws_scale(
+                        m_sws_ctx,
+                        m_vframe->data, m_vframe->linesize,
+                        0, m_video_h,
+                        dst_planes, dst_linesize);
+
+                    const int half_h = m_video_h / 2;
+                    const size_t row_bytes = size_t(m_video_w) * 4;
+
+                    // We copy the brightness from the lower half of the frame to the alpha channel of the upper half
+                    for (int y = 0; y < half_h; ++y)
+                    {
+                        uint8_t *top_row = m_rgba_buffer.data() + size_t(y) * row_bytes;
+                        const uint8_t *bot_row = m_rgba_buffer.data() + size_t(y + half_h) * row_bytes;
+                        for (int x = 0; x < m_video_w; ++x)
+                        {
+                            const uint8_t mr = bot_row[x * 4 + 0];
+                            const uint8_t mg = bot_row[x * 4 + 1];
+                            const uint8_t mb = bot_row[x * 4 + 2];
+                            const uint8_t alpha = uint8_t((int(mr) * 77 + int(mg) * 150 + int(mb) * 29) >> 8);
+                            top_row[x * 4 + 3] = alpha;
+                        }
+                    }
+
+                    SDL_UpdateTexture(m_video_tex, nullptr, m_rgba_buffer.data(), m_video_w * 4);
+                }
+                else
+                {
+                    sws_scale(
+                        m_sws_ctx,
+                        m_vframe->data, m_vframe->linesize,
+                        0, m_video_h,
+                        m_yuv_frame->data, m_yuv_frame->linesize);
+
+                    SDL_UpdateYUVTexture(
+                        m_video_tex, nullptr,
+                        m_yuv_frame->data[0], m_yuv_frame->linesize[0],
+                        m_yuv_frame->data[1], m_yuv_frame->linesize[1],
+                        m_yuv_frame->data[2], m_yuv_frame->linesize[2]);
+                }
 
                 const int64_t best_ts = (m_vframe->best_effort_timestamp != AV_NOPTS_VALUE)
                                             ? m_vframe->best_effort_timestamp
@@ -446,6 +568,20 @@ namespace umi
 
         if (m_video_finished)
         {
+            if (m_loop && m_fmt_ctx && m_vdec_ctx)
+            {
+                av_seek_frame(m_fmt_ctx, m_video_stream, 0, AVSEEK_FLAG_BACKWARD);
+                avcodec_flush_buffers(m_vdec_ctx);
+                if (m_adec_ctx)
+                    avcodec_flush_buffers(m_adec_ctx);
+                m_eof = false;
+                m_video_finished = false;
+                m_current_pts = 0.0;
+                m_start_ms = SDL_GetTicks64();
+                decode_next_frame();
+                return;
+            }
+
             const bool audio_done = (m_audio_dev == 0) || (SDL_GetQueuedAudioSize(m_audio_dev) == 0);
             if (audio_done)
                 stop();
@@ -457,14 +593,29 @@ namespace umi
         if (!m_ren || !m_playing || !m_video_tex || !m_has_frame)
             return;
 
+        if (m_overlay_mode)
+        {
+            // stretch 960x512 directly to the current window resolution (m_screen_w x m_screen_h)
+            const SDL_Rect dst{0, 0, m_screen_w, m_screen_h};
+            SDL_SetTextureBlendMode(m_video_tex, m_blend_mode);
+            SDL_RenderCopy(m_ren, m_video_tex, nullptr, &dst);
+            return;
+        }
+
         SDL_SetRenderDrawColor(m_ren, 0, 0, 0, 255);
         SDL_RenderClear(m_ren);
 
-        // Scale video while preserving aspect ratio (letterbox / pillarbox)
+        const bool has_crop = (m_crop_w > 0 && m_crop_h > 0 && m_video_w > 0 && m_video_h > 0);
+        SDL_Rect src{
+            0,
+            0,
+            has_crop ? std::min(m_crop_w, m_video_w) : m_video_w,
+            has_crop ? std::min(m_crop_h, m_video_h) : m_video_h};
+
         SDL_Rect dst = {0, 0, m_screen_w, m_screen_h};
-        if (m_video_w > 0 && m_video_h > 0)
+        if (src.w > 0 && src.h > 0)
         {
-            const float src_aspect = float(m_video_w) / float(m_video_h);
+            const float src_aspect = float(src.w) / float(src.h);
             const float dst_aspect = float(m_screen_w) / float(m_screen_h);
             if (src_aspect > dst_aspect)
             {
@@ -481,6 +632,7 @@ namespace umi
                 dst.y = 0;
             }
         }
-        SDL_RenderCopy(m_ren, m_video_tex, nullptr, &dst);
+        SDL_RenderCopy(m_ren, m_video_tex, has_crop ? &src : nullptr, &dst);
     }
+
 } // namespace umi
