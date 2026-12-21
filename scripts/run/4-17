@@ -1,0 +1,2 @@
+#include "set.umi"
+#locale (ROOT_DIR "ep4/" USED_LOCALE "ch17.txt") (ROOT_DIR "story/ch4-17.txt")
