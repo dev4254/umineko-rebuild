@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "core/cleaner/cleaner.h"
 
 namespace umi::audio
 {
@@ -72,6 +73,9 @@ namespace umi::audio
         // Must be called once per frame in the main loop to process smooth volume fades
         void update();
 
+        umi::core::texture_gc m_gc{48 * 1024 * 1024, 25000}; // 48
+        uint64_t m_last_gc_ms = 0;
+
     private:
         struct sound_buffer
         {
@@ -103,6 +107,8 @@ namespace umi::audio
         std::string get_se_dir() const;
         std::string get_voice_dir() const;
         static std::string normalize_dir(std::string dir);
+
+        std::string m_active_voice_key;
 
         SDL_AudioDeviceID m_dev = 0;
         SDL_AudioSpec m_spec{};
