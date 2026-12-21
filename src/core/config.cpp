@@ -96,6 +96,7 @@ namespace umi::core
         std::ostringstream oss;
         oss << "; Umineko Rebuild Engine Configuration\n"
             << "[paths]\n"
+            << "root_directory  = \"" << def.root_dir << "\"\n" 
             << "path_to_bg      = \"" << def.path_to_bg << "\"\n"
             << "path_to_sprites = \"" << def.path_to_sprites << "\"\n"
             << "path_to_voice   = \"" << def.path_to_voice << "\"\n"
@@ -106,7 +107,7 @@ namespace umi::core
             << "path_to_scripts = \"" << def.path_to_scripts << "\"\n"
             << "path_to_locales = \"" << def.path_to_locales << "\"\n"
             << "default_cfg     = \"" << def.default_cfg << "\"\n"
-            << "aliases_script  = \"" << def.aliases_script << "\"\n\n"
+            << "includes_scripts= \"" << def.includes_scripts << "\"\n\n"
             << "[game]\n"
             << "language        = \"" << def.language << "\"\n"
             << "episode         = " << def.episode << "\n"
@@ -162,7 +163,9 @@ namespace umi::core
             const std::string key = to_lower(trim(std::string_view(clean).substr(0, eq)));
             const std::string val = trim(std::string_view(clean).substr(eq + 1));
 
-            if (key == "path_to_bg")
+            if (key == "root_directory")
+                cfg.root_dir = val;
+            else if (key == "path_to_bg")
                 cfg.path_to_bg = val;
             else if (key == "path_to_sprites")
                 cfg.path_to_sprites = val;
@@ -184,8 +187,8 @@ namespace umi::core
                 cfg.path_to_locales = val;
             else if (key == "default_cfg")
                 cfg.default_cfg = val;
-            else if (key == "aliases_script")
-                cfg.aliases_script = val;
+            else if (key == "includes_scripts")
+                cfg.includes_scripts = val;
             else if (key == "language")
                 cfg.language = val;
             else if (key == "episode")
