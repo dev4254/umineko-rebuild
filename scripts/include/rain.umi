@@ -1,0 +1,184 @@
+#ifndef UMI_RAIN
+#define UMI_RAIN
+
+#define PATH_RAIN_DROP PATH_TO_BG "/rain/drop.png"
+#define PATH_RAIN_ORB  PATH_TO_BG "/rain/orb.png"
+
+arr rain_active, %, 32
+arr rain_type, %, 32
+arr rain_amount, %, 32
+arr rain_speed, %, 32
+arr rain_wind, %, 32
+arr rain_clear_q, %, 32
+
+; rain_load <%slot>
+&rain_load
+    get %slot
+    mov %_s, %slot
+    mod %_s, 1000
+
+    mov rain_active[%_s], 1
+    mov rain_type[%_s], 0
+    mov rain_amount[%_s], 450
+    mov rain_speed[%_s], 1450
+    mov rain_wind[%_s], 110
+    mov rain_clear_q[%_s], 0
+
+    set_slot %slot, "particle_base", PATH_RAIN_DROP, 0
+    set_slot %slot, "blend", "add", 0
+    set_slot %slot, "particle_style", 0, 0
+    set_slot %slot, "particle_amount", 450, 0
+    set_slot %slot, "particle_speed", 1450, 0
+    set_slot %slot, "particle_wind", 110, 0
+    set_slot %slot, "particle_cover", 1, 0
+return
+
+; rain_params <%slot>, <%amount>, <%speed>, <%wind>
+&rain_params
+    get %slot, %amount, %speed, %wind
+    mov %_s, %slot
+    mod %_s, 1000
+
+    mul %speed, 3
+
+    if %amount <= 0 then
+        mov rain_active[%_s], 0
+        free_slot %slot
+        return
+    end
+
+    if %amount == 1 then
+        if rain_type[%_s] != 1 then
+            mov rain_type[%_s], 1
+            set_slot %slot, "particle_base", PATH_RAIN_ORB, 0
+            set_slot %slot, "particle_style", 2, 0
+        end
+        mov rain_amount[%_s], 70
+        mov rain_speed[%_s], %speed
+        mov rain_wind[%_s], %wind
+
+        set_slot %slot, "particle_amount", 70, 0
+        set_slot %slot, "particle_speed", %speed, 0
+        set_slot %slot, "particle_wind", %wind, 0
+        set_slot %slot, "particle_cover", 1, 0
+        return
+    end
+
+    if rain_type[%_s] != 0 then
+        mov rain_type[%_s], 0
+        set_slot %slot, "particle_base", PATH_RAIN_DROP, 0
+        set_slot %slot, "particle_style", 0, 0
+    end
+
+    mov %_adj_amt, %amount
+    mul %_adj_amt, 3
+    div %_adj_amt, 2
+    if %_adj_amt < 320 then
+        mov %_adj_amt, 320
+    end
+    if %_adj_amt > 950 then
+        mov %_adj_amt, 950
+    end
+
+    mov %_adj_spd, %speed
+    mul %_adj_spd, 5
+    div %_adj_spd, 4
+    if %_adj_spd < 1150 then
+        mov %_adj_spd, 1150
+    end
+    if %_adj_spd > 2300 then
+        mov %_adj_spd, 2300
+    end
+
+    mov %_adj_wind, %wind
+    if %_adj_wind == 0 then
+        mov %_adj_wind, 95
+    end
+
+    mov rain_active[%_s], 1
+    mov rain_amount[%_s], %_adj_amt
+    mov rain_speed[%_s], %_adj_spd
+    mov rain_wind[%_s], %_adj_wind
+
+    set_slot %slot, "particle_amount", %_adj_amt, 0
+    set_slot %slot, "particle_speed", %_adj_spd, 0
+    set_slot %slot, "particle_wind", %_adj_wind, 0
+    set_slot %slot, "particle_cover", 1, 0
+return
+
+; rain_style <%slot>, <%style_id>
+&rain_style
+    get %slot, %style_id
+    mov %_s, %slot
+    mod %_s, 1000
+
+    mov rain_active[%_s], 1
+
+    if %style_id == 0 then
+        mov rain_type[%_s], 0
+        mov rain_amount[%_s], 360
+        mov rain_speed[%_s], 1350
+        mov rain_wind[%_s], 85
+
+        set_slot %slot, "particle_base", PATH_RAIN_DROP, 0
+        set_slot %slot, "particle_style", 0, 0
+        set_slot %slot, "particle_amount", 360, 0
+        set_slot %slot, "particle_speed", 1350, 0
+        set_slot %slot, "particle_wind", 85, 0
+    end
+    if %style_id == 1 then
+        mov rain_type[%_s], 0
+        mov rain_amount[%_s], 820
+        mov rain_speed[%_s], 2150
+        mov rain_wind[%_s], 420
+
+        set_slot %slot, "particle_base", PATH_RAIN_DROP, 0
+        set_slot %slot, "particle_style", 1, 0
+        set_slot %slot, "particle_amount", 820, 0
+        set_slot %slot, "particle_speed", 2150, 0
+        set_slot %slot, "particle_wind", 420, 0
+    end
+    if %style_id == 2 then
+        mov rain_type[%_s], 1
+        mov rain_amount[%_s], 75
+        mov rain_speed[%_s], 110
+        mov rain_wind[%_s], 20
+
+        set_slot %slot, "particle_base", PATH_RAIN_ORB, 0
+        set_slot %slot, "particle_style", 2, 0
+        set_slot %slot, "particle_amount", 75, 0
+        set_slot %slot, "particle_speed", 110, 0
+        set_slot %slot, "particle_wind", 20, 0
+    end
+    set_slot %slot, "particle_cover", 1, 0
+return
+
+; rain_pause <%slot>, <%state> 
+&rain_pause
+    mov %901, 1
+    get %slot, %state
+    set_slot %slot, "particle_pause", %state, 0
+return
+
+&rain_resume
+    get %slot
+    set_slot %slot, "particle_pause", 0, 0
+return
+
+&rain_load2
+    get %slot
+    call rain_load, %slot
+return
+
+&rain_params2
+    get %slot, %amount, %speed, %wind
+    call rain_params, %slot, %amount, %speed, %wind
+return
+
+&rain_pause2
+    mov %901, 1
+    get %slot, %state
+    call rain_pause, %slot, %state
+return
+
+#endif ; UMI_RAIN
