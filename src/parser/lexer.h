@@ -24,6 +24,7 @@ namespace umi
             NUMBER,          // -1, 4, 123
             STRING,          // "text"
             LABEL,           // *d123
+            FUNC_LABEL,      // &func
             VARIABLE,        // %123
             STRING_VARIABLE, // $12
             ARRAY_REF,       // ?arr
@@ -72,6 +73,7 @@ namespace umi
             std::vector<diagnostic> diagnostics;
         };
 
+        // source - data from file, must outlive the tokens
         lex_result tokenize(std::u16string_view source, std::string_view file_name);
 
     } // lexer
