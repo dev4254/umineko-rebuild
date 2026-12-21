@@ -1,2 +1,4 @@
+; test file 
+
 #include "set.umi"
 #locale (ROOT_DIR "ep8/" USED_LOCALE "ch18.txt") (ROOT_DIR "story/ch8-20.txt")
