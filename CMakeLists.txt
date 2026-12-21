@@ -20,6 +20,10 @@ set(APP_SOURCES
     src/parser/lexer.h
     src/parser/parser.cpp
     src/parser/parser.h
+    src/button_manager.cpp
+    src/button_manager.h
+    src/cleaner/cleaner.cpp
+    src/cleaner/cleaner.h
 )
 
 if(WIN32)
