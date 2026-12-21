@@ -17,14 +17,15 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    // load episode 
     if (!vm.load_chapter(cfg.episode, cfg.chapter))
     {
         std::cerr << "[ERROR] Failed to load episode " << cfg.episode << " chapter " << cfg.chapter << "\n";
         return 1;
     }
 
-    // std::cout << "=== UMINEKO REBUILD STARTED ===\n";
-    // std::cout << "Controls: SPACE / ENTER / Left Click = Advance | A = Auto | CTRL = Skip | H = Hide UI | ESC = Quit\n";
+    std::cout << "=== UMINEKO REBUILD STARTED ===\n";
+    std::cout << "Controls: SPACE / ENTER / Left Click = Advance | A = Auto | CTRL = Skip | H = Hide UI | ESC = Quit\n";
 
     vm.run_main_loop();
 
