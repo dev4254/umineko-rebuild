@@ -9,7 +9,8 @@ namespace umi::core
 
     struct engine_config
     {
-        // Asset & script directories
+        // pathes to assets and scripts 
+        std::string root_dir = "D:/umineko-rebuild/scritpts";
         std::string path_to_bg = "D:/umineko/game/assets/bg";
         std::string path_to_sprites = "D:/umineko/game/assets/sprites";
         std::string path_to_voice = "D:/umineko/game/assets/voice";
@@ -20,10 +21,10 @@ namespace umi::core
         std::string path_to_scripts = "D:/umineko/game/scripts/story";
         std::string path_to_locales = "D:/umineko/game/scripts";
         std::string default_cfg = "D:/umineko/game/scripts/story/default.txt";
-        std::string aliases_script = "D:/umineko/game/scripts/story/ch1-0s.txt";
         std::string path_to_anim = "D:/umineko/game/assets/effect";
+        std::string includes_scripts = "D:/umineko-rebuild/scripts/include";
 
-        // Game & localization defaults
+        // default settings of language and graphics 
         std::string language = "en";
         int episode = 6;
         int chapter = 15;
