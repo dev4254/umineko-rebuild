@@ -1,0 +1,23 @@
+#ifndef UMI_INCLUDE
+#define UMI_INCLUDE
+
+#include "set.umi"
+#include "func.umi"
+#include "locale.umi"
+#include "rain.umi"
+
+&smoothsh 
+    get $img, %dur 
+
+    if %dur <= 0 mov %dur, 90000
+
+    skip_off
+    textoff
+    csp -1
+
+    shsm $img, %dur
+
+    skip_on
+return 
+
+#endif ; UMI_INCLUDE
